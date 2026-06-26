@@ -1,0 +1,5 @@
+result
+*.diff
+bundle
+client-out
+credentials

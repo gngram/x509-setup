@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TrustFlow // Provisioner Dashboard</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="glow-container">
+        <div class="glow-sphere glow-sphere-1"></div>
+        <div class="glow-sphere glow-sphere-2"></div>
+    </div>
+
+    <div class="app-container">
+        <!-- Header -->
+        <header class="app-header">
+            <div class="brand">
+                <div class="logo-icon">
+                    <svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" class="css-i6dzq1"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+                </div>
+                <div>
+                    <h1>TrustFlow</h1>
+                    <p class="subtitle">mTLS Certificate Authority & Provisioner</p>
+                </div>
+            </div>
+            <div class="connection-status">
+                <span class="status-indicator live"></span>
+                <span>Control Plane Live</span>
+            </div>
+        </header>
+
+        <!-- Main Content Grid -->
+        <main class="dashboard-grid">
+            <!-- Left Panel: Request Queue -->
+            <section class="panel main-panel">
+                <div class="panel-header">
+                    <h2>Pending Requests Queue</h2>
+                    <span class="badge count-badge" id="queue-count">0 pending</span>
+                </div>
+                
+                <div class="queue-list" id="queue-list">
+                    <!-- Empty State -->
+                    <div class="empty-state" id="empty-state">
+                        <div class="empty-icon">
+                            <svg viewBox="0 0 24 24" width="48" height="48" stroke="currentColor" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+                        </div>
+                        <p class="empty-title">Queue is empty</p>
+                        <p class="empty-description">Waiting for clients to initiate bootstrap mTLS requests...</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Right Panel: CA Status & Actions -->
+            <div class="sidebar-grid">
+                <!-- CA Status -->
+                <section class="panel sidebar-panel">
+                    <div class="panel-header">
+                        <h2>Root Authority Details</h2>
+                    </div>
+                    <div class="ca-details">
+                        <div class="detail-row">
+                            <span class="label">Common Name (CN)</span>
+                            <span class="value value-mono" id="ca-cn">Loading...</span>
+                        </div>
+                        <div class="detail-row">
+                            <span class="label">Expiry Date</span>
+                            <span class="value" id="ca-expiry">Loading...</span>
+                        </div>
+                        <div class="detail-row">
+                            <span class="label">Algorithm / Curve</span>
+                            <span class="value" id="ca-algo">ECDSA / prime256v1 (P-256)</span>
+                        </div>
+                        <div class="detail-row">
+                            <span class="label">Trust Bundle Path</span>
+                            <span class="value value-path" id="ca-bundle-path" title="Loading...">Loading...</span>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Session Log -->
+                <section class="panel sidebar-panel log-panel">
+                    <div class="panel-header">
+                        <h2>Activity History</h2>
+                        <button class="btn-text" id="clear-logs">Clear</button>
+                    </div>
+                    <div class="log-container" id="log-container">
+                        <div class="log-entry system">System initialized. Listening for client requests.</div>
+                    </div>
+                </section>
+            </div>
+        </main>
+    </div>
+
+    <!-- Alert Dialog (Toast) -->
+    <div class="toast-container" id="toast-container"></div>
+
+    <script src="/static/app.js"></script>
+</body>
+</html>
