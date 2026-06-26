@@ -12,6 +12,7 @@
         pkgs = import nixpkgs { inherit system; };
       in
       {
+        packages.default = pkgs.callPackage ./default.nix { };
         devShells.default = pkgs.mkShell {
           buildInputs = with pkgs; [
             go                     # Go compiler and CLI

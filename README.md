@@ -86,10 +86,10 @@ sequenceDiagram
 
 ```
 certificate_provisioning/
-├── cmd/
-│   ├── client/
+├── apps/
+│   ├── ca-client/
 │   │   └── main.go       # Client CLI launcher
-│   └── server/
+│   └── ca-server/
 │       └── main.go       # Server CLI launcher
 ├── pkg/
 │   ├── ca/
@@ -101,7 +101,8 @@ certificate_provisioning/
 │   │   └── static/       # HTML, CSS (glassmorphism), and JS (SSE client)
 │   └── server/
 │       └── server.go     # mTLS API, control API, and request queue
-├── flake.nix             # Nix development shell environment
+├── default.nix           # Classic Nix package derivation
+├── flake.nix             # Nix development shell & package outputs
 ├── go.mod                # Go module descriptor
 └── README.md             # This documentation file
 ```
@@ -110,22 +111,28 @@ certificate_provisioning/
 
 ## Getting Started
 
-### Prerequisites
+### Prerequisites & Building
 
-You can use the built-in Nix flake to drop straight into a development shell containing all dependencies:
+You can drop straight into a development shell containing all Go tools and dependencies:
 
 ```bash
 nix develop
 ```
 
-This shell provides `go`, `gopls`, `golangci-lint`, `openssl`, and `ipcalc`.
+To build the client and server binaries as a Nix package:
+
+```bash
+nix build
+```
+
+This will compile the packages and produce the binaries under `./result/bin/x509-client` and `./result/bin/x509-server`.
 
 ### 1. Launch the Server
 
 Starts the CA authority, binds ports, and opens the administrator dashboard:
 
 ```bash
-go run cmd/server/main.go \
+go run apps/ca-server/main.go \
   -creds-dir ./credentials \
   -bundle-dir ./bundle \
   -mtls-port 8443 \
@@ -144,7 +151,7 @@ go run cmd/server/main.go \
 Launches the client requester:
 
 ```bash
-go run cmd/client/main.go \
+go run apps/ca-client/main.go \
   -server localhost:8443 \
   -out ./client-certs
 ```
