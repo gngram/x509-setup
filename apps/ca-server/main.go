@@ -19,6 +19,7 @@ func main() {
 	mtlsPort := flag.Int("mtls-port", 8443, "Port for mTLS client certificate provisioning")
 	guiPort := flag.Int("gui-port", 8080, "Port for the HTTP operator GUI dashboard")
 	caName := flag.String("ca-name", "TrustFlow Provisioning Root CA", "Common Name for the CA certificate")
+	noPIN := flag.Bool("nopin", false, "Disable PIN verification requirement")
 	flag.Parse()
 
 	// Ensure directories exist or attempt to create them (requires permissions)
@@ -42,7 +43,7 @@ func main() {
 	// 2. Start provisioning server
 	mtlsAddr := fmt.Sprintf(":%d", *mtlsPort)
 	guiAddr := fmt.Sprintf(":%d", *guiPort)
-	srv := server.NewServer(caManager, mtlsAddr, guiAddr, *bundleDir)
+	srv := server.NewServer(caManager, mtlsAddr, guiAddr, *bundleDir, *noPIN)
 
 	// Open browser automatically in a separate goroutine
 	go func() {

@@ -52,6 +52,7 @@ type Server struct {
 	mtlsAddr   string
 	guiAddr    string
 	bundleDir  string
+	noPIN      bool
 	requests   map[string]*ProvisionRequest
 	mu         sync.RWMutex
 	sseClients map[chan string]bool
@@ -60,12 +61,13 @@ type Server struct {
 }
 
 // NewServer creates a new Server instance
-func NewServer(caManager *ca.Manager, mtlsAddr, guiAddr, bundleDir string) *Server {
+func NewServer(caManager *ca.Manager, mtlsAddr, guiAddr, bundleDir string, noPIN bool) *Server {
 	return &Server{
 		caManager:  caManager,
 		mtlsAddr:   mtlsAddr,
 		guiAddr:    guiAddr,
 		bundleDir:  bundleDir,
+		noPIN:      noPIN,
 		requests:   make(map[string]*ProvisionRequest),
 		sseClients: make(map[chan string]bool),
 		logChan:    make(chan LogMsg, 100),
@@ -240,9 +242,19 @@ func (s *Server) handleProvisionRequest(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
+	if payload.PIN == "" && !s.noPIN {
+		http.Error(w, "PIN validation is required by this server", http.StatusBadRequest)
+		return
+	}
+
 	// Verify PIN signature
-	// Signed message: name + ":" + pin + ":" + timestamp
-	msg := fmt.Sprintf("%s:%s:%s", payload.Name, payload.PIN, payload.Timestamp)
+	// Signed message: if no PIN is used, name + "::" + timestamp. Otherwise: name + ":" + pin + ":" + timestamp
+	var msg string
+	if payload.PIN == "" {
+		msg = fmt.Sprintf("%s::%s", payload.Name, payload.Timestamp)
+	} else {
+		msg = fmt.Sprintf("%s:%s:%s", payload.Name, payload.PIN, payload.Timestamp)
+	}
 	sigBytes, err := base64.StdEncoding.DecodeString(payload.Signature)
 	if err != nil {
 		http.Error(w, "Invalid signature encoding", http.StatusBadRequest)
@@ -347,10 +359,11 @@ func (s *Server) handleProvisionStatus(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleCAInfo(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]string{
+	json.NewEncoder(w).Encode(map[string]interface{}{
 		"ca_cn":       s.caManager.GetCACommonName(),
 		"ca_expiry":   s.caManager.GetCAExpiry().Format(time.RFC3339),
 		"bundle_path": filepath.Join(s.bundleDir, "ca-bundle.pem"),
+		"no_pin":      s.noPIN,
 	})
 }
 
@@ -413,8 +426,8 @@ func (s *Server) handleVerifyRequest(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if payload.Action == "approve" {
-		// Compare PIN codes
-		if payload.PIN != req.PIN {
+		// Compare PIN codes if server is not in nopin mode
+		if !s.noPIN && payload.PIN != req.PIN {
 			s.Log(fmt.Sprintf("Failed PIN verification attempt for client %s (ID: %s)", req.Name, req.ID), "error")
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusUnauthorized)

@@ -12,6 +12,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // UI Cache of requests
     let activeRequests = [];
+    let serverNoPIN = false;
 
     // Helper: Add log entry
     function log(message, type = 'info') {
@@ -61,7 +62,8 @@ document.addEventListener('DOMContentLoaded', () => {
             caExpiry.textContent = data.ca_expiry ? new Date(data.ca_expiry).toLocaleString() : 'Never';
             caBundlePath.textContent = data.bundle_path || 'N/A';
             caBundlePath.title = data.bundle_path || '';
-            log(`Root CA metadata loaded successfully. CN: ${data.ca_cn}`, 'system');
+            serverNoPIN = data.no_pin || false;
+            log(`Root CA metadata loaded. CN: ${data.ca_cn} (PIN-less: ${serverNoPIN})`, 'system');
         } catch (err) {
             log(`Failed to fetch CA info: ${err.message}`, 'error');
             showToast('Failed to load CA details', 'error');
@@ -140,6 +142,43 @@ document.addEventListener('DOMContentLoaded', () => {
             if (req.ip_addresses) sans.push(...req.ip_addresses.map(ip => `IP:${ip}`));
             const sanText = sans.length > 0 ? sans.join(', ') : 'None';
 
+            const pinSectionHtml = serverNoPIN ? `
+                <div class="verification-section">
+                    <label class="verification-label">
+                        <span>Out-of-band Authorization</span>
+                        <span class="text-muted">(PIN verification disabled)</span>
+                    </label>
+                    <div class="verification-actions">
+                        <button class="btn btn-primary" id="btn-approve-${req.id}">
+                            <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                            Approve Request
+                        </button>
+                        <button class="btn btn-danger" id="btn-reject-${req.id}">
+                            Reject
+                        </button>
+                    </div>
+                </div>
+            ` : `
+                <div class="verification-section">
+                    <label class="verification-label">
+                        <span>PIN Code Verification</span>
+                        <span class="text-muted">(Obtain from client user)</span>
+                    </label>
+                    <div class="verification-actions">
+                        <div class="pin-input-container">
+                            <input type="text" maxlength="6" placeholder="000000" class="pin-input" id="pin-${req.id}">
+                        </div>
+                        <button class="btn btn-primary" id="btn-approve-${req.id}">
+                            <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                            Approve
+                        </button>
+                        <button class="btn btn-danger" id="btn-reject-${req.id}">
+                            Reject
+                        </button>
+                    </div>
+                </div>
+            `;
+
             card.innerHTML = `
                 <div class="card-top">
                     <div class="client-info">
@@ -167,48 +206,37 @@ document.addEventListener('DOMContentLoaded', () => {
                     </div>
                 </div>
 
-                <div class="verification-section">
-                    <label class="verification-label">
-                        <span>PIN Code Verification</span>
-                        <span class="text-muted">(Obtain from client user)</span>
-                    </label>
-                    <div class="verification-actions">
-                        <div class="pin-input-container">
-                            <input type="text" maxlength="6" placeholder="000000" class="pin-input" id="pin-${req.id}">
-                        </div>
-                        <button class="btn btn-primary" id="btn-approve-${req.id}">
-                            <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                            Approve
-                        </button>
-                        <button class="btn btn-danger" id="btn-reject-${req.id}">
-                            Reject
-                        </button>
-                    </div>
-                </div>
+                ${pinSectionHtml}
             `;
 
             queueList.appendChild(card);
 
             // Bind Approval Action
-            const pinIn = document.getElementById(`pin-${req.id}`);
             const approveBtn = document.getElementById(`btn-approve-${req.id}`);
             const rejectBtn = document.getElementById(`btn-reject-${req.id}`);
 
-            approveBtn.addEventListener('click', () => {
-                const val = pinIn.value.trim();
-                if (val.length !== 6 || isNaN(val)) {
-                    showToast('Please enter a valid 6-digit number', 'error');
-                    return;
-                }
-                handleVerify(req.id, 'approve', val);
-            });
+            if (serverNoPIN) {
+                approveBtn.addEventListener('click', () => {
+                    handleVerify(req.id, 'approve', '');
+                });
+            } else {
+                const pinIn = document.getElementById(`pin-${req.id}`);
+                approveBtn.addEventListener('click', () => {
+                    const val = pinIn.value.trim();
+                    if (val.length !== 6 || isNaN(val)) {
+                        showToast('Please enter a valid 6-digit number', 'error');
+                        return;
+                    }
+                    handleVerify(req.id, 'approve', val);
+                });
 
-            // Allow enter key submission
-            pinIn.addEventListener('keydown', (e) => {
-                if (e.key === 'Enter') {
-                    approveBtn.click();
-                }
-            });
+                // Allow enter key submission
+                pinIn.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter') {
+                        approveBtn.click();
+                    }
+                });
+            }
 
             rejectBtn.addEventListener('click', () => {
                 if (confirm(`Are you sure you want to reject the request from ${req.name}?`)) {

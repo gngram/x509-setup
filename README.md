@@ -4,50 +4,7 @@ TrustFlow is a modular, secure certificate provisioning application written in G
 
 ---
 
-## Architectural Design
-
-The system divides responsibilities into two listeners to ensure maximum security while keeping the management console easily accessible:
-
-```mermaid
-graph TD
-    subgraph Server ["TrustFlow Provisioning Server"]
-        CA["CA Manager (pkg/ca)"]
-        Queue["Request Queue (pkg/server)"]
-        mTLS_L["mTLS Data Port: 8443 (Client Auth: RequireAny)"]
-        GUI_L["GUI Control Port: 8080 (Admin Console)"]
-    end
-
-    subgraph Client ["TrustFlow Client CLI"]
-        KeyGen["Key Generator"]
-        CSRGen["CSR Builder"]
-        Signer["PIN & Timestamp Signer"]
-    end
-
-    subgraph Admin ["Administrator"]
-        Browser["Web Browser (GUI SPA)"]
-    end
-
-    %% Client Actions
-    Client -->|1. Generate ECDSA P-256 Key & self-signed cert| Client
-    Client -->|2. Show PIN in Terminal| Client
-    Client -->|3. POST /api/provision with CSR & PIN Signature| mTLS_L
-    mTLS_L -->|4. Verify sig & queue request| Queue
-
-    %% Admin Actions
-    Browser -->|5. SSE subscription for updates| GUI_L
-    Admin -->|6. Obtain PIN from client user out-of-band| Client
-    Admin -->|7. Enter PIN in Web GUI| Browser
-    Browser -->|8. POST /api/requests/verify| GUI_L
-    GUI_L -->|9. Validate PIN & trigger signing| Queue
-    Queue -->|10. Sign certificate| CA
-
-    %% Finalize
-    Client -->|11. Poll /api/provision/status| mTLS_L
-    mTLS_L -->|12. Return signed cert & CA bundle| Client
-    Client -->|13. Save credentials to local directory| Client
-```
-
----
+## 
 
 ## Interactive Protocol Sequence
 
@@ -141,10 +98,12 @@ go run apps/ca-server/main.go \
 ```
 
 *Flags:*
-- `-creds-dir`: Path to store the Root CA credentials. If missing, a new CA is generated.
+
+- `-creds-dir`: Path to store the Root CA credentials. If missing, a new CA is generated. If existing keys are found, they are reused.
 - `-bundle-dir`: Path to publish the public CA trust bundle.
 - `-mtls-port`: Port for secure client bootstrappings.
 - `-gui-port`: Port for the web administration interface.
+- `-nopin`: Bypass operator PIN verification code requirement (PIN code check disabled).
 
 ### 2. Run the Client
 
@@ -157,14 +116,15 @@ go run apps/ca-client/main.go \
 ```
 
 *Flags:*
+
 - `-server`: Host and port of the provisioning server.
 - `-out`: Target directory to write the issued certificates and keys.
 - `-name`: Override client Common Name (default: local system hostname).
 - `-ips`: Comma-separated list of additional IP addresses to register as Subject Alternative Names (SANs).
+- `-nopin`: Bypass PIN code generation and verification (verifies identity solely via signature challenge).
 
 ### 3. Approve Certificate
 
-1. Copy the 6-digit PIN shown on the client terminal.
-2. Open the Web GUI dashboard at `http://localhost:8080`.
-3. Locate the client request, paste the PIN, and click **Approve**.
-4. The client console will confirm the approval and save `key.pem`, `cert.pem`, `ca.pem`, and `<name>-csr.pem` to the output folder.
+1. **If PIN validation is enabled (default)**: Copy the 6-digit PIN shown on the client terminal, open the Web GUI dashboard at `http://localhost:8080`, locate the client request, paste the PIN, and click **Approve**.
+2. **If PIN-less mode is active (`-nopin`)**: Open the Web GUI dashboard at `http://localhost:8080`, locate the client request, and click **Approve Request** (no PIN input is shown).
+3. The client console will confirm the approval and save `key.pem`, `cert.pem`, `ca.pem`, and `<name>-csr.pem` to the output folder.

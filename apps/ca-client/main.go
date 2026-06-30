@@ -49,6 +49,7 @@ func main() {
 	outDir := flag.String("out", "./client-out", "Output directory to save certificates and keys")
 	customName := flag.String("name", "", "Override client name (default: system hostname or local IP)")
 	ipsFlag := flag.String("ips", "", "Comma-separated list of additional IP addresses for SAN")
+	noPIN := flag.Bool("nopin", false, "Disable PIN verification requirement")
 	flag.Parse()
 
 	// Ensure output directory exists
@@ -109,20 +110,29 @@ func main() {
 		}
 	}
 
-	// 4. Generate 6-digit PIN
-	n, err := rand.Int(rand.Reader, big.NewInt(900000))
-	if err != nil {
-		log.Fatalf("Fatal: failed to generate random pin: %v", err)
-	}
-	pin := fmt.Sprintf("%06d", n.Int64()+100000)
+	// 4. Generate 6-digit PIN if required
+	var pin string
+	if !*noPIN {
+		n, err := rand.Int(rand.Reader, big.NewInt(900000))
+		if err != nil {
+			log.Fatalf("Fatal: failed to generate random pin: %v", err)
+		}
+		pin = fmt.Sprintf("%06d", n.Int64()+100000)
 
-	fmt.Println()
-	fmt.Println("--------------------------------------------------")
-	fmt.Printf(" YOUR VERIFICATION PIN CODE: %s\n", pin)
-	fmt.Println(" Give this PIN code to the provisioning administrator")
-	fmt.Println(" to approve your certificate request.")
-	fmt.Println("--------------------------------------------------")
-	fmt.Println()
+		fmt.Println()
+		fmt.Println("--------------------------------------------------")
+		fmt.Printf(" YOUR VERIFICATION PIN CODE: %s\n", pin)
+		fmt.Println(" Give this PIN code to the provisioning administrator")
+		fmt.Println(" to approve your certificate request.")
+		fmt.Println("--------------------------------------------------")
+		fmt.Println()
+	} else {
+		pin = ""
+		fmt.Println()
+		fmt.Println("PIN verification disabled via -nopin flag.")
+		fmt.Println("Verification will rely solely on key ownership signature.")
+		fmt.Println()
+	}
 
 	// 5. Generate CSR
 	fmt.Println("Generating Certificate Signing Request (CSR)...")
@@ -140,10 +150,15 @@ func main() {
 
 	// 6. Sign PIN message for signature verification
 	timestamp := time.Now().Format(time.RFC3339)
-	msg := fmt.Sprintf("%s:%s:%s", name, pin, timestamp)
+	var msg string
+	if pin == "" {
+		msg = fmt.Sprintf("%s::%s", name, timestamp)
+	} else {
+		msg = fmt.Sprintf("%s:%s:%s", name, pin, timestamp)
+	}
 	sigBytes, err := certutil.SignPayload(privKey, []byte(msg))
 	if err != nil {
-		log.Fatalf("Fatal: failed to sign PIN: %v", err)
+		log.Fatalf("Fatal: failed to sign challenge: %v", err)
 	}
 	sigBase64 := base64.StdEncoding.EncodeToString(sigBytes)
 
