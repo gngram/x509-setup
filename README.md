@@ -104,6 +104,8 @@ go run apps/ca-server/main.go \
 - `-mtls-port`: Port for secure client bootstrappings.
 - `-gui-port`: Port for the web administration interface.
 - `-nopin`: Bypass operator PIN verification code requirement (PIN code check disabled).
+- `-usetpm`: Enable TPM 2.0 device protection for the CA private key. The public and private areas are saved to `ca-tpm.pub` and `ca-tpm.priv` within the `-creds-dir` folder. If no physical TPM is found, it automatically activates the built-in Software TPM Simulator for offline testing.
+- `-tpmsim`: Force the Software TPM Simulator fallback even if a physical TPM is present (ideal for local development and offline mock testing).
 
 ### 2. Run the Client
 

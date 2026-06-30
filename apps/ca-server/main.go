@@ -20,6 +20,8 @@ func main() {
 	guiPort := flag.Int("gui-port", 8080, "Port for the HTTP operator GUI dashboard")
 	caName := flag.String("ca-name", "TrustFlow Provisioning Root CA", "Common Name for the CA certificate")
 	noPIN := flag.Bool("nopin", false, "Disable PIN verification requirement")
+	useTPM := flag.Bool("usetpm", false, "Use TPM device for protecting CA private key")
+	tpmSim := flag.Bool("tpmsim", false, "Force Software TPM Simulator fallback for testing")
 	flag.Parse()
 
 	// Ensure directories exist or attempt to create them (requires permissions)
@@ -36,6 +38,7 @@ func main() {
 
 	// 1. Initialize CA
 	caManager := ca.NewManager(*credsDir, *bundleDir)
+	caManager.SetTPMConfig(*useTPM, *tpmSim)
 	if err := caManager.LoadOrInitializeCA(*caName); err != nil {
 		log.Fatalf("Fatal: failed to load or initialize CA: %v", err)
 	}
